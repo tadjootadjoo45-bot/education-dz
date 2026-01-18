@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>المنصة التعليمية الجزائرية</title>
+
+<style>
+body{
+  margin:0;
+  font-family:Tahoma;
+  background:linear-gradient(120deg,#1e90ff,#00c6ff);
+}
+.container{
+  width:340px;
+  background:#fff;
+  margin:60px auto;
+  padding:20px;
+  border-radius:10px;
+  text-align:center;
+}
+input,select,button{
+  width:100%;
+  margin:8px 0;
+  padding:10px;
+  border-radius:6px;
+  border:1px solid #ccc;
+}
+button{
+  background:#1e90ff;
+  color:white;
+  border:none;
+  cursor:pointer;
+}
+button:hover{opacity:.9}
+.hidden{display:none}
+header{
+  background:#000;
+  color:white;
+  padding:15px;
+  text-align:center;
+}
+.file{
+  background:#f2f2f2;
+  padding:10px;
+  margin:8px 0;
+  border-radius:6px;
+}
+a{color:#1e90ff;text-decoration:none}
+</style>
+</head>
+
+<body>
+
+<header>📚 المنصة التعليمية الجزائرية</header>
+
+<!-- تسجيل / دخول -->
+<div class="container" id="authBox">
+<h3>تسجيل الدخول / إنشاء حساب</h3>
+<input id="email" type="email" placeholder="البريد الإلكتروني">
+<input id="password" type="password" placeholder="كلمة المرور">
+
+<select id="role">
+<option value="student">طالب</option>
+<option value="teacher">معلم</option>
+</select>
+
+<button onclick="register()">إنشاء حساب</button>
+<button onclick="login()">دخول</button>
+</div>
+
+<!-- لوحة المعلم -->
+<div class="container hidden" id="teacherBox">
+<h3>لوحة المعلم</h3>
+
+<select id="level">
+<option>ابتدائي</option>
+<option>متوسط</option>
+<option>ثانوي</option>
+</select>
+
+<input id="subject" placeholder="المادة">
+<input id="term" placeholder="الفصل الدراسي">
+
+<input id="pdfFile" type="file" accept="application/pdf">
+<button onclick="uploadPDF()">رفع ملف PDF</button>
+
+<button onclick="logout()">تسجيل الخروج</button>
+</div>
+
+<!-- واجهة الطالب -->
+<div class="container hidden" id="studentBox">
+<h3>ملفات PDF</h3>
+<div id="files"></div>
+<button onclick="logout()">تسجيل الخروج</button>
+</div>
+
+<!-- Firebase -->
+<script type="module">
+import { initializeApp } from "firebase/app";
+import { getAuth, createUserWithEmailAndPassword,
+signInWithEmailAndPassword, signOut, onAuthStateChanged }
+from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+import { getFirestore, doc, setDoc, getDoc,
+collection, addDoc, getDocs }
+from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+import { getStorage, ref, uploadBytes, getDownloadURL }
+from "https://www.gstatic.com/firebasejs/10.7.1/firebase-storage.js";
+
+/* 🔥 ضع بيانات Firebase الخاصة بك هنا */
+const firebaseConfig = {
+ apiKey: "AIzaSyCHwsbVqT2NGEOMoRq8mRGnaUnU-d_DyaQ",
+ authDomain: schooldz-b4a6a.firebaseapp.com"",
+ projectId: "schooldz-b4a6a",
+ storageBucket: "schooldz-b4a6a.firebasestorage.app",
+ appId: "schooldz-b4a6a.firebasestorage.app"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const storage = getStorage(app);
+
+/* تسجيل */
+window.register = async()=>{
+ const email=document.getElementById("email").value;
+ const password=document.getElementById("password").value;
+ const role=document.getElementById("role").value;
+
+ const user=await createUserWithEmailAndPassword(auth,email,password);
+ await setDoc(doc(db,"users",user.user.uid),{email,role});
+};
+
+/* دخول */
+window.login = async()=>{
+ await signInWithEmailAndPassword(auth,email.value,password.value);
+};
+
+/* رفع PDF */
+window.uploadPDF = async()=>{
+ const file=document.getElementById("pdfFile").files[0];
+ const storageRef=ref(storage,"pdfs/"+file.name);
+ await uploadBytes(storageRef,file);
+ const url=await getDownloadURL(storageRef);
+
+ await addDoc(collection(db,"materials"),{
+  level:level.value,
+  subject:subject.value,
+  term:term.value,
+  pdf:url
+ });
+ alert("تم رفع الملف بنجاح");
+};
+
+/* عرض ملفات للطلاب */
+async function loadFiles(){
+ files.innerHTML="";
+ const querySnapshot=await getDocs(collection(db,"materials"));
+ querySnapshot.forEach(doc=>{
+  const d=doc.data();
+  files.innerHTML+=`
+   <div class="file">
+    <strong>${d.subject}</strong><br>
+    ${d.level} - ${d.term}<br>
+    <a href="${d.pdf}" target="_blank">تحميل PDF</a>
+   </div>`;
+ });
+}
+
+/* مراقبة المستخدم */
+onAuthStateChanged(auth, async(user)=>{
+ if(!user) return;
+ authBox.classList.add("hidden");
+
+ const snap=await getDoc(doc(db,"users",user.uid));
+ const role=snap.data().role;
+
+ if(role==="teacher"){
+  teacherBox.classList.remove("hidden");
+ }else{
+  studentBox.classList.remove("hidden");
+  loadFiles();
+ }
+});
+
+/* خروج */
+window.logout=async()=>{
+ await signOut(auth);
+ location.reload();
+};
+</script>
+
+</body>
+</html>
